@@ -267,13 +267,17 @@ struct MessageBubble: View {
                     .cornerRadius(12)
                 }
                 
-                // Display text if present
+                // Display text if present - WITH SIMPLE MARKDOWN SUPPORT!
                 if !message.content.isEmpty {
-                    Text(message.content)
+                    // Use SimpleMarkdown for full markdown rendering
+                    SimpleMarkdown(content: message.content)
                         .padding(12)
                         .background(message.isUser ? Color.blue : (colorScheme == .dark ? Color.gray.opacity(0.3) : Color.gray.opacity(0.1)))
                         .foregroundColor(message.isUser ? .white : (colorScheme == .dark ? .white : .black))
                         .cornerRadius(16)
+                        #if !os(Android)
+                        .textSelection(.enabled) // Allow text selection on iOS only
+                        #endif
                 }
             }
             .frame(maxWidth: effectiveMaxWidth, alignment: message.isUser ? .trailing : .leading)

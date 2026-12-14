@@ -61,7 +61,7 @@ struct ChatView: View {
                         // Add welcome message if messages array is empty
                         if chatManager.messages.isEmpty {
                             let welcome = botManager.bot.welcome?.nonEmptyTrimmed ?? "Welcome to \(botManager.bot.name)!"
-                            let welcomeMessage = Message(content: welcome, isUser: false, timestamp: Date())
+                            let welcomeMessage = Message(content: welcome, isUser: false, timestamp: Date(), messageType: .welcome)
                             chatManager.messages.append(welcomeMessage)
                             // Scroll to the welcome message
                             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
