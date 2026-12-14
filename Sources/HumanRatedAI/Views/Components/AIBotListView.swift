@@ -17,6 +17,8 @@ struct AIBotListView: View {
     let ratings: [String: Double]
     var onAddToFavorite: ((AISetting) -> Void)? = nil
     var onRemoveFavorite: ((AISetting) -> Void)? = nil
+    var onEditBot: ((AISetting) -> Void)? = nil
+    var canEdit: Bool = false
     
     var body: some View {
         List {
@@ -89,6 +91,18 @@ struct AIBotListView: View {
                         }
                         
                         Spacer()
+                        
+                        // Edit button (only shown when edit is enabled)
+                        if canEdit, let onEdit = onEditBot {
+                            Button(action: {
+                                onEdit(bot)
+                            }) {
+                                Image(systemName: "pencil")
+                                    .foregroundColor(.blue)
+                                    .font(.body)
+                            }
+                            .padding(.trailing, 8)
+                        }
                         
                         // Remove from favorites button (only shown when callback is provided)
                         if let onRemove = onRemoveFavorite {

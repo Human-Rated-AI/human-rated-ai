@@ -17,8 +17,10 @@ struct AITabView: View {
     @EnvironmentObject var authManager: AuthManager
     @State private var errorMessage = ""
     @State private var isLoading = false
+    @State private var isShowingEditView = false
     @State private var publicBots: AISettings = []
     @State private var ratings: [String: Double] = [:]
+    @State private var selectedBotForEdit: AISetting?
     @State private var userBots: AISettings = []
     @State private var userFavorites: [String] = []
     
@@ -77,7 +79,11 @@ struct AITabView: View {
                                     onRemoveFavorite: { bot in
                                         removeFromFavorites(bot)
                                     },
-                                    userFavorites: userFavorites
+                                    onEditBot: { bot in
+                                        navigateToEditBot(bot)
+                                    },
+                                    userFavorites: userFavorites,
+                                    canEdit: true
                                 )
                             }
                         }
@@ -108,6 +114,13 @@ struct AITabView: View {
             .navigationTitle("AI Bot List")
             .onAppear {
                 loadAIBots()
+            }
+            .sheet(isPresented: $isShowingEditView) {
+                if let bot = selectedBotForEdit {
+                    NavigationStack {
+                        CreateTabView(editBot: bot)
+                    }
+                }
             }
         }
     }
@@ -140,6 +153,11 @@ private extension AITabView {
                 debug("FAIL", AITabView.self, "Error removing from favorites: \(error.localizedDescription)")
             }
         }
+    }
+    
+    func navigateToEditBot(_ bot: AISetting) {
+        selectedBotForEdit = bot
+        isShowingEditView = true
     }
     
     func loadAIBots() {
@@ -189,7 +207,9 @@ private struct AIBotListSection: View {
     let ratings: [String: Double]
     var onAddToFavorite: ((AISetting) -> Void)?
     var onRemoveFavorite: ((AISetting) -> Void)?
+    var onEditBot: ((AISetting) -> Void)?
     var userFavorites: [String] = []
+    var canEdit: Bool = false
     
     var body: some View {
         ForEach(bots, id: \.id) { bot in
@@ -204,7 +224,8 @@ private struct AIBotListSection: View {
                         } else {
                             onAddToFavorite?(bot)
                         }
-                    }
+                    },
+                    onEdit: canEdit ? { onEditBot?(bot) } : nil
                 )
             }
         }
@@ -218,6 +239,7 @@ private struct AIBotRow: View {
     let rating: Double
     let isFavorite: Bool
     var onToggleFavorite: (() -> Void)?
+    var onEdit: (() -> Void)?
     
     var body: some View {
         HStack(spacing: 15) {
@@ -298,6 +320,15 @@ private struct AIBotRow: View {
             }
             
             Spacer()
+            
+            // Edit button
+            if let editAction = onEdit {
+                Button(action: editAction) {
+                    Image(systemName: "pencil")
+                        .foregroundColor(.blue)
+                }
+                .padding(.trailing, 4)
+            }
             
             // Favorite toggle button
             if let toggleAction = onToggleFavorite {

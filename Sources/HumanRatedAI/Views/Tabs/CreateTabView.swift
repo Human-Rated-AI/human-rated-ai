@@ -16,11 +16,12 @@ struct CreateTabView: View {
     @EnvironmentObject var authManager: AuthManager
     @State private var aiSetting = AISetting(name: "")
     @State private var errorMessage = ""
+    @State private var imageURLDebounceTask: Task<Void, Never>?
+    @State private var imageURLString = ""
+    @State private var isEditMode = false
     @State private var isOpenSource = false
     @State private var isPublic = false
     @State private var isSaving = false
-    @State private var imageURLDebounceTask: Task<Void, Never>?
-    @State private var imageURLString = ""
     @State private var showErrorAlert = false
     @State private var showSuccessAlert = false
     @State private var urlUpdateCounter = 0  // Track URL changes
@@ -31,6 +32,19 @@ struct CreateTabView: View {
     @State private var selectedMediaURL: URL?
     @State private var showMediaPicker = false
     @State private var pickerType: MediaPickerType = .library
+    
+    // Initialize with an existing AI bot for editing
+    init(editBot: AISetting? = nil) {
+        if let bot = editBot {
+            _aiSetting = State(initialValue: bot)
+            _isEditMode = State(initialValue: true)
+            _isPublic = State(initialValue: bot.isPublic)
+            _isOpenSource = State(initialValue: bot.isOpenSource)
+            if let imageURL = bot.imageURL {
+                _imageURLString = State(initialValue: imageURL.absoluteString)
+            }
+        }
+    }
     
     var body: some View {
         NavigationStack {
@@ -260,7 +274,7 @@ struct CreateTabView: View {
                             ProgressView()
                                 .frame(maxWidth: .infinity)
                         } else {
-                            Text("Create AI Bot")
+                            Text(isEditMode ? "Update AI Bot" : "Create AI Bot")
                                 .frame(maxWidth: .infinity)
                         }
                     }
@@ -274,13 +288,15 @@ struct CreateTabView: View {
                 }
                 .listRowBackground(Color.clear)
             }
-            .navigationTitle("Create AI Bot")
+            .navigationTitle(isEditMode ? "Edit AI Bot" : "Create AI Bot")
             .alert("Success", isPresented: $showSuccessAlert) {
                 Button("OK") {
-                    resetForm()
+                    if isEditMode.isFalse {
+                        resetForm()
+                    }
                 }
             } message: {
-                Text("Your AI bot has been created successfully!")
+                Text(isEditMode ? "Your AI bot has been updated successfully!" : "Your AI bot has been created successfully!")
             }
             .alert("Error", isPresented: $showErrorAlert) {
                 Button("OK") {}
@@ -340,7 +356,7 @@ private extension CreateTabView {
     
     func saveAIBot() {
         guard let user = authManager.user else {
-            errorMessage = "You must be logged in to create an AI bot"
+            errorMessage = "You must be logged in to \(isEditMode ? "update" : "create") an AI bot"
             showErrorAlert = true
             return
         }
@@ -350,7 +366,11 @@ private extension CreateTabView {
             return
         }
         isSaving = true
-        aiSetting.id = UUID().uuidString
+        
+        if isEditMode.isFalse {
+            aiSetting.id = UUID().uuidString
+        }
+        
         Task {
             do {
                 // If there's a selected image, upload it first
@@ -362,10 +382,21 @@ private extension CreateTabView {
                     aiSetting.imageURL = URL(string: imageURLString)
                 }
                 
-                // Save the AI setting to Firestore
-                let documentID = try await FirestoreManager.shared.saveAISetting(aiSetting, userID: user.uid)
-                await MainActor.run {
+                // Save or update the AI setting in Firestore
+                if isEditMode {
+                    // Update existing bot
+                    let success = try await FirestoreManager.shared.updateAISetting(aiSetting, userID: user.uid)
+                    if success.isFalse {
+                        throw NSError(domain: "UpdateError", code: 500, 
+                                     userInfo: [NSLocalizedDescriptionKey: "Failed to update AI bot"])
+                    }
+                } else {
+                    // Create new bot
+                    let documentID = try await FirestoreManager.shared.saveAISetting(aiSetting, userID: user.uid)
                     aiSetting.id = documentID
+                }
+                
+                await MainActor.run {
                     isSaving = false
                     showSuccessAlert = true
                 }
